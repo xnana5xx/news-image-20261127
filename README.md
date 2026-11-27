@@ -4,12 +4,15 @@
 [![rank](https://make.fun/badge/news-image-20261127/xnana5xx/news-image-20261127/rank.svg)](https://make.fun/bounty/news-image-20261127/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261127)
 [![reward](https://make.fun/badge/news-image-20261127/xnana5xx/news-image-20261127/reward.svg)](https://make.fun/bounty/news-image-20261127?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261127)
 
-One image summing up the world news of Friday 27 November 2026: three tankers burning in the Strait of Hormuz, two Italians killed in a drone strike on Kuwait, a Thanksgiving storm stranding US travellers, and Zelensky's warning of a new Russian mass strike.
+A single front page for Friday 27 November 2026. The lead story is the Gulf war reaching the world's oil lifeline — three tankers burning in the Strait of Hormuz — alongside the drone strike that killed two Italians in Kuwait, the Thanksgiving storm grounding US travellers, and Zelensky's warning of a new Russian mass strike.
 
-## Run it
+`compose.py` sets the page from the hero artwork in `assets/`; `main.py` copies the finished `assets/entry.png` to the grader's output path, byte for byte.
+
+## How to run
 
 ```sh
-python3 main.py
+python3 compose.py   # rebuild assets/entry.png from the hero artwork
+python3 main.py      # write the image to /output/entry.png
 ```
 
 ---

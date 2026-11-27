@@ -1,69 +1,77 @@
 #!/usr/bin/env python3
-"""Entry program for make.fun news-image-20261127.
+"""Entrypoint for the make.fun news-image-20261127 bounty.
 
-The repository holds the finished front page at assets/entry.png, a single
+The finished front page lives in this repository at assets/entry.png: one
 image summing up the world news of Friday 27 November 2026. This program
-writes that exact image to the output path the grader reads
-(/output/entry.png, or $MAKEFUN_OUTPUT_DIR when set).
-
-It does nothing but copy bytes: no network, no randomness, no imports
-beyond the standard library, so two runs always produce identical output.
+copies those exact bytes to the path the grader reads, then proves the copy
+is identical. Standard library only, no network access, no randomness, so
+every run writes the same bytes.
 """
 
 import hashlib
 import os
-import shutil
 import sys
+from pathlib import Path
 
-PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
-MAX_BYTES = 1_048_576
-MAX_SIDE = 1024
-
-
-def committed_image():
-    here = os.path.dirname(os.path.abspath(__file__))
-    return os.path.join(here, "assets", "entry.png")
+PNG_SIG = bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+LIMIT_BYTES = 1_048_576
+LIMIT_EDGE = 1_024
+IMAGE_REL = Path("assets") / "entry.png"
 
 
-def output_path():
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    return os.path.join(out_dir, "entry.png")
+def fail(message):
+    raise SystemExit("entry refused: " + message)
 
 
-def run():
-    source = committed_image()
-    if not os.path.isfile(source):
-        raise SystemExit("committed image not found: " + source)
-    with open(source, "rb") as handle:
-        payload = handle.read()
-    if not payload.startswith(PNG_MAGIC):
-        raise SystemExit("committed image is not a PNG file")
-    if payload[12:16] != b"IHDR":
-        raise SystemExit("committed image has no IHDR chunk")
-    if payload[-8:-4] != b"IEND":
-        raise SystemExit("committed image is truncated (no IEND chunk)")
-    width = int.from_bytes(payload[16:20], "big")
-    height = int.from_bytes(payload[20:24], "big")
-    if width <= 0 or height <= 0:
-        raise SystemExit(
-            f"committed image has invalid dimensions {width}x{height}")
-    if width > MAX_SIDE or height > MAX_SIDE:
-        raise SystemExit(
-            f"committed image is {width}x{height}, over the {MAX_SIDE}x{MAX_SIDE} limit")
-    if len(payload) > MAX_BYTES:
-        raise SystemExit(
-            f"committed image is {len(payload)} bytes, over the 1 MiB limit")
-    target = output_path()
-    shutil.copyfile(source, target)
-    with open(target, "rb") as handle:
-        copied = handle.read()
-    if copied != payload:
-        raise SystemExit("output bytes differ from the committed image")
-    digest = hashlib.sha256(payload).hexdigest()
-    print(f"wrote {target} ({width}x{height}, {len(payload)} bytes, sha256 {digest})")
+def image_path():
+    return Path(__file__).resolve().parent / IMAGE_REL
+
+
+def target_path():
+    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    return out_dir / "entry.png"
+
+
+def inspect_png(data):
+    """Check the bytes are one whole PNG inside the size limits.
+
+    Returns the (width, height) from the IHDR chunk.
+    """
+    if len(data) < 8 or data[:8] != PNG_SIG:
+        fail("committed image does not start with the PNG signature")
+    if len(data) < 29 or data[12:16] != b"IHDR":
+        fail("committed image has no IHDR chunk")
+    width = int.from_bytes(data[16:20], "big")
+    height = int.from_bytes(data[20:24], "big")
+    if width < 1 or height < 1:
+        fail(f"committed image has impossible size {width}x{height}")
+    if width > LIMIT_EDGE or height > LIMIT_EDGE:
+        fail(f"committed image is {width}x{height}, over {LIMIT_EDGE}x{LIMIT_EDGE}")
+    if len(data) > LIMIT_BYTES:
+        fail(f"committed image is {len(data)} bytes, over the 1 MiB limit")
+    if data[-8:-4] != b"IEND" or data[-12:-8] != b"\x00\x00\x00\x00":
+        fail("committed image is truncated: its IEND chunk is not intact")
+    return width, height
+
+
+def main():
+    source = image_path()
+    if not source.is_file():
+        fail("committed image missing: " + str(source))
+    data = source.read_bytes()
+    width, height = inspect_png(data)
+
+    target = target_path()
+    target.write_bytes(data)
+    if target.read_bytes() != data:
+        fail("the written file differs from the committed image")
+
+    digest = hashlib.sha256(data).hexdigest()
+    print(f"entry.png: {width}x{height}, {len(data)} bytes, sha256={digest}")
+    print(f"copied {source.name} to {target}")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(run())
+    sys.exit(main())
